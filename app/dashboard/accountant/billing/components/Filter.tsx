@@ -18,7 +18,6 @@ import toast from "react-hot-toast";
 import api from "@/lib/axios";
 import { fDateandTime } from "@/lib/fDateAndTime";
 import { getDecimal } from "@/lib/fNumber";
-import { startOfDay, endOfDay, subDays } from "date-fns";
 import { generateBillingReportPdf } from "@/lib/generateBillingReportPdf";
 import { billMatchesDoctor } from "../doctorFilter";
 import {
@@ -26,6 +25,15 @@ import {
   matchesAccountantTherapist,
   matchesAccountantType,
 } from "../accountantBilling";
+import {
+  ACCOUNTANT_CATEGORY_EXPORTS,
+  accountantCategoryExportPath,
+  accountantExportBounds,
+  csvHasDataRows,
+  fallbackExportFilename,
+  filenameFromContentDisposition,
+  type AccountantExportCategory,
+} from "../accountantExport";
 
 interface PropsType {
   filter: FilterType;
@@ -36,6 +44,7 @@ interface PropsType {
 export default function Filters({ filter, setFilter }: PropsType) {
   const [isExporting, setIsExporting] = useState(false);
   const [isDownloadingPdf, setIsDownloadingPdf] = useState(false);
+  const [exportingCategory, setExportingCategory] = useState<AccountantExportCategory | null>(null);
 
   const handleReset = () => {
     setFilter({
@@ -60,25 +69,8 @@ export default function Filters({ filter, setFilter }: PropsType) {
   };
 
   const getComputedDates = () => {
-    let sd: Date = startOfDay(new Date());
-    let ed: Date = endOfDay(new Date());
-
-    if (filter.activeDate === "Today") {
-      sd = startOfDay(new Date());
-      ed = endOfDay(new Date());
-    } else if (filter.activeDate === "7 days") {
-      sd = startOfDay(subDays(new Date(), 7));
-      ed = endOfDay(new Date());
-    } else if (filter.activeDate === "30 days") {
-      sd = startOfDay(subDays(new Date(), 30));
-      ed = endOfDay(new Date());
-    } else if (filter.activeDate === "Custom") {
-      const from = filter.dateRange?.from || filter.date || new Date();
-      const to = filter.dateRange?.to || from;
-      sd = startOfDay(from);
-      ed = endOfDay(to);
-    }
-    return { sd, ed };
+    const { start, end } = accountantExportBounds(filter);
+    return { sd: start, ed: end };
   };
 
   const fetchExportData = async () => {
@@ -266,6 +258,55 @@ export default function Filters({ filter, setFilter }: PropsType) {
     }
   };
 
+  const handleCategoryExport = async (category: AccountantExportCategory) => {
+    if (exportingCategory) return;
+    const label =
+      ACCOUNTANT_CATEGORY_EXPORTS.find((item) => item.category === category)?.label ??
+      "CSV";
+    try {
+      setExportingCategory(category);
+      const response = await api.get(accountantCategoryExportPath(category, filter), {
+        responseType: "blob",
+      });
+      const blob = response.data as Blob;
+      const text = await blob.text();
+      if (!csvHasDataRows(text)) {
+        toast.error("No billing data available to export for selected filters.");
+        return;
+      }
+
+      const disposition = response.headers?.["content-disposition"];
+      const filename = filenameFromContentDisposition(
+        typeof disposition === "string" ? disposition : undefined,
+        fallbackExportFilename(category),
+      );
+      const url = window.URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = filename;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.URL.revokeObjectURL(url);
+      toast.success(`${label} downloaded.`);
+    } catch (error: any) {
+      console.error(`${label} error:`, error);
+      let message = "Failed to export CSV. Please try again.";
+      const data = error?.response?.data;
+      if (data instanceof Blob) {
+        try {
+          const parsed = JSON.parse(await data.text());
+          if (typeof parsed?.message === "string") message = parsed.message;
+        } catch {
+          message = "Failed to export CSV. Please try again.";
+        }
+      }
+      toast.error(message);
+    } finally {
+      setExportingCategory(null);
+    }
+  };
+
   return (
     <motion.div
       initial={{ opacity: 0, y: 10 }}
@@ -363,7 +404,7 @@ export default function Filters({ filter, setFilter }: PropsType) {
         </div>
 
         {/* Action Buttons: Reset, Export CSV & Download Report */}
-        <div className="ml-auto flex items-center gap-2">
+        <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
           <Button
             variant="outline"
             className="h-10 px-5 border-slate-200 bg-white hover:bg-slate-50 text-slate-600 font-semibold rounded-lg flex items-center gap-2 transition-all active:scale-95 shadow-sm cursor-pointer"
@@ -382,6 +423,29 @@ export default function Filters({ filter, setFilter }: PropsType) {
             <Download className="h-4 w-4 text-emerald-600" />
             {isExporting ? "Exporting..." : "Export CSV"}
           </Button>
+
+          {ACCOUNTANT_CATEGORY_EXPORTS.map((item) => (
+            <Button
+              key={item.category}
+              variant="outline"
+              disabled={exportingCategory !== null}
+              className={`h-10 px-3 font-semibold rounded-lg flex items-center gap-2 transition-all active:scale-95 shadow-sm cursor-pointer disabled:opacity-50 ${
+                item.category === "pharmacy"
+                  ? "border-amber-300 bg-amber-50/70 hover:bg-amber-100 text-amber-800"
+                  : item.category === "reception"
+                  ? "border-sky-300 bg-sky-50/70 hover:bg-sky-100 text-sky-800"
+                  : "border-violet-300 bg-violet-50/70 hover:bg-violet-100 text-violet-800"
+              }`}
+              onClick={() => handleCategoryExport(item.category)}
+            >
+              {exportingCategory === item.category ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Download className="h-4 w-4" />
+              )}
+              {exportingCategory === item.category ? "Exporting..." : item.label}
+            </Button>
+          ))}
 
           <Button
             variant="outline"
