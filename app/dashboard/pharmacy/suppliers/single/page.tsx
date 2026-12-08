@@ -6,7 +6,7 @@ import PharmacyHeader from "../../components/PharmacyHeader";
 import { Button } from "@/components/ui/button";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft, Loader2, ChevronDownIcon, Phone, MapPin, FileText, ShieldCheck, RefreshCw, User, Mail, CreditCard, CalendarDays } from "lucide-react";
-import { Supplier, SupplierOrder } from "../interface";
+import { Supplier, SupplierOrder, SupplierOrderItem } from "../interface";
 import { formatINR } from "@/lib/fNumber";
 import { fDate } from "@/lib/fDateAndTime";
 import { cn } from "@/lib/utils";
@@ -34,6 +34,13 @@ import api from "@/lib/axios";
 import { addDays } from "date-fns";
 
 const fetcher = (url: string) => api.get(url).then((res) => res.data.data);
+
+/** Current inventory stock for a purchase line. Zero stays 0; a missing value is an em dash. */
+function formatAvailableStock(item: SupplierOrderItem["item"]): string {
+    const quantity = item?.quantity;
+    if (typeof quantity !== "number" || !Number.isFinite(quantity)) return "—";
+    return String(quantity);
+}
 
 const SingleSupplierPage: React.FC = () => {
     const router = useRouter();
@@ -544,7 +551,8 @@ const SingleSupplierPage: React.FC = () => {
                                         </div>
                                     </div>
 
-                                    <table className="w-full text-[13px] ">
+                                    <div className="overflow-x-auto">
+                                    <table className="w-full min-w-[720px] text-[13px] ">
                                         <thead className="bg-slate-50 text-slate-700 sticky top-0 text-[11px] uppercase tracking-wider  border-b">
                                             <tr>
                                                 <th className="p-3 text-left font-medium">Item Details</th>
@@ -554,15 +562,18 @@ const SingleSupplierPage: React.FC = () => {
                                                 <th className="p-3 text-right font-medium">Rate</th>
                                                 <th className="p-3 text-right font-medium">GST</th>
                                                 <th className="p-3 text-right font-medium">Discount</th>
-                                                <th className="p-3 text-right font-medium pr-6">Total</th>
+                                                <th className="p-3 text-right font-medium">Total</th>
+                                                <th className="p-3 text-right font-medium whitespace-nowrap pr-6">Available Stock</th>
                                             </tr>
                                         </thead>
                                         <tbody className="divide-y divide-slate-100 ">
-                                            {selectedOrder.items?.map((item, i) => (
+                                            {selectedOrder.items?.map((item, i) => {
+                                                const availableStock = formatAvailableStock(item.item);
+                                                return (
                                                 <tr key={i} className="hover:bg-slate-50/50  group">
                                                     <td className="p-3">
-                                                        <div className="font-semibold text-slate-900">{item.item.name}</div>
-                                                        <div className="text-[11px] text-slate-500">HSN: {item.item.hsnCode || "N/A"}</div>
+                                                        <div className="font-semibold text-slate-900">{item.item?.name ?? "—"}</div>
+                                                        <div className="text-[11px] text-slate-500">HSN: {item.item?.hsnCode || "N/A"}</div>
                                                     </td>
                                                     <td className="p-3">
                                                         <div className="text-slate-700 font-medium">{item.batch}</div>
@@ -584,13 +595,23 @@ const SingleSupplierPage: React.FC = () => {
                                                     <td className="p-3 text-right text-rose-500">
                                                         -{formatINR(item.discount)}
                                                     </td>
-                                                    <td className="p-3 text-right font-semibold text-slate-900 pr-6">
+                                                    <td className="p-3 text-right font-semibold text-slate-900">
                                                         {formatINR(item.purchasePrice * item.quantity)}
                                                     </td>
+                                                    <td
+                                                        className={cn(
+                                                            "p-3 text-right font-medium tabular-nums whitespace-nowrap pr-6",
+                                                            availableStock === "—" ? "text-slate-400" : "text-slate-900"
+                                                        )}
+                                                    >
+                                                        {availableStock}
+                                                    </td>
                                                 </tr>
-                                            ))}
+                                                );
+                                            })}
                                         </tbody>
                                     </table>
+                                    </div>
 
                                     {/* Financial Summary Section */}
                                     <div className="p-6 bg-slate-50/50 flex flex-col gap-3">
