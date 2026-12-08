@@ -26,18 +26,28 @@ export interface Supplier {
     createdAt: Date | string;
 }
 
+/** Inventory record populated on a purchase line (`items.item`). */
+export interface SupplierOrderInventoryItem {
+    _id: string;
+    name: string;
+    generic?: string;
+    hsnCode?: string;
+    sku?: string;
+    unitPrice: number;
+    /**
+     * Current on-hand stock, in the same units Pharmacy Inventory displays.
+     * Missing or null when the inventory record was not populated.
+     */
+    quantity?: number | null;
+}
+
 export interface SupplierOrderItem {
     _id: string;
-    item: {
-        _id: string;
-        name: string;
-        generic?: string;
-        hsnCode?: string;
-        sku?: string;
-        unitPrice: number;
-    };
+    /** Populated inventory item. Null or omitted when item data is missing. */
+    item?: SupplierOrderInventoryItem | null;
     batch: string;
     expiryDate: string;
+    /** Historical quantity purchased on this line. Not current stock. */
     quantity: number;
     pack: number;
     free: number;
