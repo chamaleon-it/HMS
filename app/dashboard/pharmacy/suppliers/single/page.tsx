@@ -601,7 +601,7 @@ const SingleSupplierPage: React.FC = () => {
                                                     <td
                                                         className={cn(
                                                             "p-3 text-right font-medium tabular-nums whitespace-nowrap pr-6",
-                                                            availableStock === "—" ? "text-slate-400" : "text-slate-900"
+                                                            availableStock === "—" ? "text-slate-600" : "text-slate-900"
                                                         )}
                                                     >
                                                         {availableStock}
