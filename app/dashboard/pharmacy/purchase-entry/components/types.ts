@@ -19,4 +19,10 @@ export interface BulkUpdateItem {
 
 export interface NewItem extends BulkUpdateItem {
     id: string;
+    /**
+     * Current inventory quantity for the selected product, in the same units
+     * Pharmacy Inventory shows. Null when no product is selected or stock was
+     * not on the product payload. Not the quantity being purchased.
+     */
+    availableStock?: number | null;
 }

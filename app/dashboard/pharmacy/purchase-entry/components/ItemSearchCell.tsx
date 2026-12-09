@@ -46,6 +46,8 @@ interface Item {
     noOfPacking?: number;
     mrp?: number;
     gst?: number;
+    /** Current on-hand stock, same field Pharmacy Inventory displays. */
+    quantity?: number | null;
     expiryDate?: string | Date;
     batches?: {
         batchNumber: string;

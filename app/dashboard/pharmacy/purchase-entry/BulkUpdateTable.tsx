@@ -34,6 +34,7 @@ import ItemSearchCell from "./components/ItemSearchCell";
 import TypableDateInput from "./components/TypableDateInput";
 import TypableExpiryInput from "./components/TypableExpiryInput";
 import { BulkUpdateItem, NewItem } from "./components/types";
+import { formatAvailableStock, readAvailableStock } from "./availableStock";
 
 
 interface Props {
@@ -133,6 +134,7 @@ export default function BulkUpdateTable({ items, lowStockThreshold, onSave }: Pr
             schema_free: 0,
             schema_amt: 0,
             amount: 0,
+            availableStock: null,
         };
         setNewItems([...newItems, newItem]);
     };
@@ -353,6 +355,7 @@ export default function BulkUpdateTable({ items, lowStockThreshold, onSave }: Pr
                 schema_free: 0,
                 schema_amt: 0,
                 amount: 0,
+                availableStock: null,
             }]);
             setBillDetails({
                 invoiceNumber: "",
@@ -420,6 +423,7 @@ export default function BulkUpdateTable({ items, lowStockThreshold, onSave }: Pr
                 schema_free: 0,
                 schema_amt: 0,
                 amount: 0,
+                availableStock: null,
             }]);
         }
     }, []);
@@ -583,6 +587,7 @@ export default function BulkUpdateTable({ items, lowStockThreshold, onSave }: Pr
                                 <TableHead className="text-[11px] font-semibold uppercase text-slate-200 py-4 text-center tracking-wider">SCHEMA AMT</TableHead>
                                 <TableHead className="text-[11px] font-semibold uppercase text-slate-200 py-4 text-center tracking-wider min-w-[85px]">QTY</TableHead>
                                 <TableHead className="text-[11px] font-semibold uppercase text-slate-200 py-4 text-right pr-8 tracking-wider">TOTAL</TableHead>
+                                <TableHead className="text-[11px] font-semibold uppercase text-slate-200 py-4 text-center tracking-wider whitespace-nowrap">Available Stock</TableHead>
                                 <TableHead className="text-[11px] font-semibold uppercase text-slate-200 py-4 text-right pr-8 tracking-wider">Action</TableHead>
                             </TableRow>
                         </TableHeader>
@@ -643,6 +648,7 @@ export default function BulkUpdateTable({ items, lowStockThreshold, onSave }: Pr
                                                         purchasePrice: purchasePrice,
                                                         cgst_p: gst / 2,
                                                         sgst_p: gst / 2,
+                                                        availableStock: readAvailableStock(it.quantity),
                                                     });
 
                                                     setTimeout(() => {
@@ -800,6 +806,18 @@ export default function BulkUpdateTable({ items, lowStockThreshold, onSave }: Pr
                                         <TableCell className="p-2 text-right pr-8">
                                             <div className="text-base font-bold text-[#1e293b] group-hover:text-indigo-700 transition-colors drop-shadow-sm">
                                                 ₹{(item.amount || 0).toFixed(2)}
+                                            </div>
+                                        </TableCell>
+                                        <TableCell className="p-2 text-center">
+                                            <div
+                                                className={cn(
+                                                    "text-sm font-semibold h-11 min-w-[72px] px-2 flex items-center justify-center rounded-lg border border-dashed tabular-nums",
+                                                    formatAvailableStock(item.availableStock) === "—"
+                                                        ? "text-slate-400 bg-slate-50 border-slate-200"
+                                                        : "text-slate-800 bg-slate-50 border-slate-200"
+                                                )}
+                                            >
+                                                {formatAvailableStock(item.availableStock)}
                                             </div>
                                         </TableCell>
                                         <TableCell>
