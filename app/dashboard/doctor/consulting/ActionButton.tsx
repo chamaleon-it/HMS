@@ -73,14 +73,14 @@ export default function ActionButton({ data, testIsOK = true }: { data: DataType
       </Button>
       <motion.div whileTap={{ scale: 0.98 }} className="flex flex-wrap gap-3">
         {/* Admit Button */}
-        <Button
+        {/* <Button
           type="button"
           onClick={() => consulting("Admit")}
           className="flex items-center gap-2 bg-rose-600 hover:bg-rose-700 text-white font-semibold shadow-sm cursor-pointer"
         >
           <Hospital className="w-4 h-4" />
           Admit
-        </Button>
+        </Button> */}
 
         {/* Complete Consultation */}
         <Button
