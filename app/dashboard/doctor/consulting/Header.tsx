@@ -24,15 +24,17 @@ export default function Header({
   setActiveTab,
   appointment,
   data: payload,
-  setData
+  setData,
+  showReports = true,
 }: {
   activeTab: "consultation" | "history" | "report" | "treatment";
   setActiveTab: Dispatch<SetStateAction<"consultation" | "history" | "report" | "treatment">>;
   appointment: AppointmentType;
   data: DataType;
   setData: Dispatch<SetStateAction<DataType>>
+  showReports?: boolean;
 }) {
-  const { data } = useGetLabReport({ patientId: appointment.patient?._id });
+  const { data } = useGetLabReport({ patientId: showReports ? appointment.patient?._id : undefined });
   const { data: treatmentData } = useSWR<{ data: any[] }>(
     appointment?.patient?._id ? `/treatment?patient=${appointment.patient._id}&limit=200` : null,
     { revalidateOnFocus: false }
@@ -107,7 +109,7 @@ export default function Header({
               </span>
             </ToggleChip>
 
-            <ToggleChip
+            {showReports && <ToggleChip
               active={activeTab === "report"}
               onClick={() => setActiveTab("report")}
               icon={<FlaskConical className="h-4 w-4" />}
@@ -117,7 +119,7 @@ export default function Header({
               <span className="ml-1 inline-flex items-center rounded-full bg-blue-100 px-2 py-0.5 text-xs font-medium text-blue-800">
                 {data?.length || 0}
               </span>
-            </ToggleChip>
+            </ToggleChip>}
           </div>
         </div>
       </div>

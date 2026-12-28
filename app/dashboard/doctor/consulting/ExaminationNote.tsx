@@ -75,7 +75,6 @@ const LS_KEYS = {
 };
 
 const BASE_KEYS: FieldKey[] = ["HR", "BP", "SpO2", "Temp"];
-const EXTRA_KEYS: FieldKey[] = ["RS", "CVS", "PA", "CNS", "LE"];
 
 // ---------- LocalStorage helpers ----------
 function safeRead<T>(key: string, fallback: T): T {
@@ -108,11 +107,6 @@ function readCurrentValuesFromData(data: DataType): TemplateValues {
     // BP: ex.bp || "",
     // SpO2: ex.spo2 || "",
     // Temp: ex.temp || "",
-    RS: ex.rs || "",
-    CVS: ex.cvs || "",
-    PA: ex.pa || "",
-    CNS: ex.cns || "",
-    LE: ex.le || "",
     otherNotes: ex.otherNotes || "",
   };
 }
@@ -132,11 +126,6 @@ function applyTemplateValues(
         bp: values.BP ?? ex.bp ?? "",
         spo2: values.SpO2 ?? ex.spo2 ?? "",
         temp: values.Temp ?? ex.temp ?? "",
-        rs: values.RS ?? ex.rs ?? "",
-        cvs: values.CVS ?? ex.cvs ?? "",
-        pa: values.PA ?? ex.pa ?? "",
-        cns: values.CNS ?? ex.cns ?? "",
-        le: values.LE ?? ex.le ?? "",
         otherNotes: values.otherNotes ?? ex.otherNotes ?? "",
       },
     };
@@ -319,15 +308,11 @@ export default function ExaminationNote({
   };
 
   useEffect(() => {
-    const storedEnabled = safeRead<FieldKey[]>(LS_KEYS.enabled, []);
-    const validEnabled = Array.isArray(storedEnabled)
-      ? storedEnabled.filter(isFieldKey).filter((k) => EXTRA_KEYS.includes(k))
-      : [];
-    setEnabledSections(validEnabled);
+    setEnabledSections([]);
 
     const storedOrder = safeRead<FieldKey[]>(LS_KEYS.order, BASE_KEYS);
     const validOrder = Array.isArray(storedOrder)
-      ? storedOrder.filter(isFieldKey)
+      ? storedOrder.filter(isFieldKey).filter((k) => BASE_KEYS.includes(k))
       : BASE_KEYS;
 
     const merged = Array.from(new Set([...validOrder, ...BASE_KEYS]));
@@ -337,10 +322,8 @@ export default function ExaminationNote({
     const cleanedTemplates = Array.isArray(storedTemplates)
       ? storedTemplates.map((t) => ({
         ...t,
-        order: Array.isArray(t.order) ? t.order.filter(isFieldKey) : [],
-        enabled: Array.isArray(t.enabled)
-          ? t.enabled.filter(isFieldKey).filter((k) => EXTRA_KEYS.includes(k))
-          : [],
+        order: Array.isArray(t.order) ? t.order.filter(isFieldKey).filter((k) => BASE_KEYS.includes(k)) : [],
+        enabled: [],
         values: t.values, // keep if present
       }))
       : [];
@@ -370,13 +353,6 @@ export default function ExaminationNote({
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
   );
-
-  const toggleSection = (key: FieldKey) => {
-    if (!EXTRA_KEYS.includes(key)) return;
-    setEnabledSections((prev) =>
-      prev.includes(key) ? prev.filter((x) => x !== key) : [...prev, key]
-    );
-  };
 
   const onDragEnd = (e: DragEndEvent) => {
     const { active, over } = e;
@@ -439,12 +415,11 @@ export default function ExaminationNote({
     const t = templates.find((x) => x.id === id);
     if (!t) return;
 
-    const mergedOrder = Array.from(new Set([...t.order, ...BASE_KEYS]));
-    const cleanedOrder = mergedOrder.filter(
-      (k) => BASE_KEYS.includes(k) || t.enabled.includes(k)
+    const cleanedOrder = Array.from(new Set([...t.order, ...BASE_KEYS])).filter(
+      (k) => BASE_KEYS.includes(k)
     );
     setOrder(cleanedOrder);
-    setEnabledSections(t.enabled.filter((k) => EXTRA_KEYS.includes(k)));
+    setEnabledSections([]);
     setSelectedTemplateId(id);
     setMenuOpen(false);
     setManageOpen(false);
@@ -472,30 +447,6 @@ export default function ExaminationNote({
         </div>
 
         <div className="flex items-center gap-2 relative w-full justify-between">
-          <div className="hidden md:flex flex-wrap gap-2">
-            {["RS", "CVS", "P/A", "CNS", "L/E"].map((raw) => {
-              const key =
-                (raw === "P/A" && ("PA" as FieldKey)) ||
-                (raw === "L/E" && ("LE" as FieldKey)) ||
-                (raw as FieldKey);
-              const active = enabledSections.includes(key);
-              return (
-                <button
-                  key={raw}
-                  onClick={() => toggleSection(key)}
-                  className={cn(
-                    "px-3 py-1.5 rounded-xl text-xs select-none transition-all duration-150 cursor-pointer font-medium border",
-                    active
-                      ? "bg-(--color-synapse-light) text-white border-(--color-synapse-light) shadow-xs font-semibold scale-[1.01]"
-                      : "bg-slate-50 border-slate-200/90 text-slate-600 hover:bg-slate-100 hover:border-slate-300 hover:text-slate-900"
-                  )}
-                >
-                  {raw}
-                </button>
-              );
-            })}
-          </div>
-
           <div className="flex gap-2 items-center">
             <button
               onClick={resetLayout}
@@ -640,30 +591,6 @@ export default function ExaminationNote({
       </CardHeader>
 
       <CardContent>
-        <div className="md:hidden mb-3 flex flex-wrap gap-2">
-          {["RS", "CVS", "P/A", "CNS", "L/E"].map((raw) => {
-            const key =
-              (raw === "P/A" && ("PA" as FieldKey)) ||
-              (raw === "L/E" && ("LE" as FieldKey)) ||
-              (raw as FieldKey);
-            const active = enabledSections.includes(key);
-            return (
-              <button
-                key={raw}
-                onClick={() => toggleSection(key)}
-                className={cn(
-                  "px-3 py-1.5 rounded-xl text-xs select-none transition-all duration-150 cursor-pointer font-medium border",
-                  active
-                    ? "bg-(--color-synapse-light) text-white border-(--color-synapse-light) shadow-xs font-semibold scale-[1.01]"
-                    : "bg-slate-50 border-slate-200/90 text-slate-600 hover:bg-slate-100 hover:border-slate-300 hover:text-slate-900"
-                )}
-              >
-                {raw}
-              </button>
-            );
-          })}
-        </div>
-
         <DndContext sensors={sensors} onDragEnd={onDragEnd}>
           <SortableContext items={visibleItems} strategy={rectSortingStrategy}>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mb-4 items-start">
@@ -1056,8 +983,7 @@ export default function ExaminationNote({
                 className="w-full border rounded-xl px-3 py-2 mb-4 focus:ring-2 focus:ring-emerald-400"
               />
               <div className="text-xs text-slate-600 mb-3">
-                This will also save current notes (RS, CVS, P/A, CNS, L/E, Other
-                Notes).
+                This will also save current notes.
               </div>
               <div className="flex justify-end gap-2">
                 <button

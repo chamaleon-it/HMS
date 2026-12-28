@@ -270,6 +270,38 @@ export default function PurchaseEntriesListPage() {
     };
 
     const [isDownloadingPdf, setIsDownloadingPdf] = useState(false);
+    const [exportOpen, setExportOpen] = useState(false);
+    const [exportMonth, setExportMonth] = useState(() => {
+        const today = new Date();
+        return `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}`;
+    });
+    const [isExportingCsv, setIsExportingCsv] = useState(false);
+
+    const handleExportCsv = async (event: React.FormEvent<HTMLFormElement>) => {
+        event.preventDefault();
+        if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(exportMonth) || isExportingCsv) return;
+        setIsExportingCsv(true);
+        try {
+            const response = await api.get(`/purchase_entry/export-csv?month=${encodeURIComponent(exportMonth)}`, {
+                responseType: "blob",
+            });
+            const url = URL.createObjectURL(new Blob([response.data], { type: "text/csv;charset=utf-8" }));
+            const link = document.createElement("a");
+            link.href = url;
+            link.download = `purchase-entries-${exportMonth}.csv`;
+            document.body.appendChild(link);
+            link.click();
+            link.remove();
+            window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+            setExportOpen(false);
+            toast.success("Purchase entries CSV downloaded.");
+        } catch (error) {
+            console.error("Failed to export purchase entries:", error);
+            toast.error("Could not export purchase entries. Please try again.");
+        } finally {
+            setIsExportingCsv(false);
+        }
+    };
 
     const handleDownloadReport = async () => {
         try {
@@ -416,6 +448,10 @@ export default function PurchaseEntriesListPage() {
                         title="Purchase Entries"
                         subtitle="Manage, track, and record supplier purchase invoices and inventory records"
                     >
+                        <Button variant="outline" onClick={() => setExportOpen(true)}>
+                            <FileText className="w-4 h-4 mr-2" />
+                            Export CSV
+                        </Button>
                         <Button
                             className="bg-(--color-synapse-light) text-white shadow-md font-semibold hover:opacity-95"
                             onClick={() => router.push("/dashboard/pharmacy/purchase-entry/new")}
@@ -833,6 +869,35 @@ export default function PurchaseEntriesListPage() {
                     </div>
                 </main>
             </div>
+
+            <Dialog open={exportOpen} onOpenChange={(open) => { if (!isExportingCsv) setExportOpen(open); }}>
+                <DialogContent className="sm:max-w-md">
+                    <DialogHeader>
+                        <DialogTitle>Export purchase entries</DialogTitle>
+                        <DialogDescription>
+                            Choose an invoice month. The CSV includes every purchase entry and its items for that month.
+                        </DialogDescription>
+                    </DialogHeader>
+                    <form onSubmit={handleExportCsv} className="space-y-4">
+                        <div className="space-y-2">
+                            <Label htmlFor="purchase-export-month">Month</Label>
+                            <Input
+                                id="purchase-export-month"
+                                type="month"
+                                required
+                                value={exportMonth}
+                                onChange={(event) => setExportMonth(event.target.value)}
+                            />
+                        </div>
+                        <DialogFooter>
+                            <Button type="button" variant="outline" onClick={() => setExportOpen(false)} disabled={isExportingCsv}>Cancel</Button>
+                            <Button type="submit" disabled={isExportingCsv || !exportMonth}>
+                                {isExportingCsv ? "Exporting..." : "Download CSV"}
+                            </Button>
+                        </DialogFooter>
+                    </form>
+                </DialogContent>
+            </Dialog>
 
             {/* Quick Add Payment Modal */}
             <Dialog

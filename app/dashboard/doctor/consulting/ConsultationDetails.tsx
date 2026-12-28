@@ -17,7 +17,6 @@ import {
     Calendar,
     ClipboardList,
     FileText,
-    FlaskConical,
     HeartPulse,
     Pill,
     Sparkles,
@@ -25,12 +24,10 @@ import {
     UserCheck,
 } from "lucide-react";
 import React from "react";
-import useGetTest from "@/data/useGetTest";
-import useGetPanels from "@/data/useGetPanels";
 import useGetTherapy from "@/data/useGetTherapy";
 import useGetProcedure from "@/data/useGetProcedure";
-import { getFormattedInvestigationNames, getFormattedTherapyNames, getFormattedProcedureNames } from "@/lib/investigationUtils";
-import { Consultations, Test } from "./History";
+import { getFormattedTherapyNames, getFormattedProcedureNames } from "@/lib/investigationUtils";
+import { Consultations } from "./History";
 
 interface ConsultationDetailsProps {
     open: boolean;
@@ -62,23 +59,12 @@ function filledRows(rows: { label: string; value: unknown }[]) {
     });
 }
 
-function investigationLabel(
-    test: Test,
-    tests: Parameters<typeof getFormattedInvestigationNames>[1],
-    panels: Parameters<typeof getFormattedInvestigationNames>[2],
-) {
-    const names = getFormattedInvestigationNames(test, tests, panels);
-    return names.length ? names.join(", ") : null;
-}
-
 export default function ConsultationDetails({
     open,
     onOpenChange,
     selectedRow,
     onClose,
 }: ConsultationDetailsProps) {
-    const { tests } = useGetTest();
-    const { panels } = useGetPanels();
     const { therapies } = useGetTherapy();
     const { procedures } = useGetProcedure();
 
@@ -109,7 +95,6 @@ export default function ConsultationDetails({
     const procedureNames = storedText(getFormattedProcedureNames(selectedRow.procedure, procedures));
     const procedureNotes = storedText(selectedRow.procedureNotes);
     const advice = storedText(selectedRow.advice);
-    const orderedTests = Array.isArray(selectedRow.test) ? selectedRow.test : [];
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
@@ -590,7 +575,7 @@ export default function ConsultationDetails({
                         </CardContent>
                     </Card>
 
-                    {/* Medicines & Tests Row */}
+                    {/* Prescriptions and advice */}
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                         {/* Medicines */}
                         <Card className="shadow-sm border-muted-200 flex flex-col">
@@ -636,48 +621,8 @@ export default function ConsultationDetails({
                             </CardContent>
                         </Card>
 
-                        {/* Tests & Advice */}
+                        {/* Advice */}
                         <div className="space-y-6 flex flex-col">
-                            <Card className="shadow-sm border-muted-200 flex-1">
-                                <CardHeader className="pb-3 flex flex-row items-center gap-2 space-y-0">
-                                    <div className="p-2 bg-amber-100 text-amber-600 rounded-lg">
-                                        <FlaskConical className="w-5 h-5" />
-                                    </div>
-                                    <CardTitle className="text-base font-semibold">
-                                        Lab & Imaging
-                                    </CardTitle>
-                                </CardHeader>
-                                <CardContent>
-                                    {orderedTests.length > 0 ? (
-                                        <ul className="space-y-3">
-                                            {orderedTests.map((t, i) => (
-                                                <li
-                                                    key={t._id ?? i}
-                                                    className="flex items-start gap-3 p-3 rounded-lg bg-muted/30"
-                                                >
-                                                    <div className="flex-1">
-                                                        <p className="font-medium text-sm">
-                                                            {investigationLabel(t, tests, panels) || "—"}
-                                                        </p>
-                                                        <div className="flex items-center gap-2 mt-1 text-xs text-muted-foreground">
-                                                            <span>
-                                                                {t.date ? fDate(t.date) : "No date"}
-                                                            </span>
-                                                            <span>•</span>
-                                                            <span className="capitalize">
-                                                                {t.priority ?? "Normal"}
-                                                            </span>
-                                                        </div>
-                                                    </div>
-                                                </li>
-                                            ))}
-                                        </ul>
-                                    ) : (
-                                        <EmptyState text="No tests ordered" />
-                                    )}
-                                </CardContent>
-                            </Card>
-
                             <Card className="shadow-sm border-muted-200">
                                 <CardHeader className="pb-3 flex flex-row items-center gap-2 space-y-0">
                                     <div className="p-2 bg-violet-100 text-violet-700 rounded-lg">

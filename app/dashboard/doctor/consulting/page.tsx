@@ -16,15 +16,12 @@ import PrescriptionCard from "./PrescriptionCard";
 import TherapyCard from "./TherapyCard";
 import ProcedureCard from "./ProcedureCard";
 import { AppointmentType, DataType } from "./interface";
-import Test from "./Test";
-import Report from "./Report";
 import PrintConsultation from "./PrintConsultation";
 import Treatments from "../patients/single/Treatments";
 
 function ConsultingMenuContent() {
   const searchParams = useSearchParams();
   const appointmentId = searchParams.get("id") as string;
-  const [testIsOK, setTestIsOK] = useState(false)
   const [activeTab, setActiveTab] = useState<"consultation" | "history" | "report" | "treatment">(
     "consultation"
   );
@@ -120,6 +117,7 @@ function ConsultingMenuContent() {
             appointment={appointment}
             data={data}
             setData={setData}
+            showReports={false}
           />
           {appointment.patient.allergies && (
             <AllergyAlert allergies={appointment.patient.allergies} />
@@ -144,11 +142,8 @@ function ConsultingMenuContent() {
                   appointmentData={appointmentData}
                 />
 
-                {/* <LabAndTest data={data} setData={setData} /> */}
-                <Test data={data} setData={setData} setTestIsOK={setTestIsOK} />
-
                 <Advice data={data} setData={setData} />
-                <ActionButton data={data} testIsOK={testIsOK} />
+                <ActionButton data={data} />
               </Card>
             </div>
           )}
@@ -163,10 +158,6 @@ function ConsultingMenuContent() {
                 <Treatments patientId={appointment.patient._id} />
               </Card>
             </div>
-          )}
-
-          {activeTab === "report" && (
-            <Report patientId={appointment.patient._id} />
           )}
 
           <PrintConsultation appointment={appointment} data={data} />

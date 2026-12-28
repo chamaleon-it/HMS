@@ -11,7 +11,7 @@ import toast from "react-hot-toast";
 import api from "@/lib/axios";
 import { useRouter } from "next/navigation";
 
-export default function ActionButton({ data, testIsOK }: { data: DataType, testIsOK: boolean }) {
+export default function ActionButton({ data, testIsOK = true }: { data: DataType, testIsOK?: boolean }) {
   const [alreadySubmitted, setAlreadySubmitted] = useState(false);
   const router = useRouter();
 

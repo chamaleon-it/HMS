@@ -5,28 +5,53 @@ import React from "react";
 import useSWR from "swr";
 import ConsultationDetails from "./ConsultationDetails";
 import { Badge } from "@/components/ui/badge";
+import api from "@/lib/axios";
+import toast from "react-hot-toast";
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
+  AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 
 export default function History({ patientId }: { patientId: string }) {
   const {
     data: consultingData,
-    isLoading
+    isLoading,
+    error,
+    mutate,
   } = useSWR<{ message: string; data: Consultations[] }>(
     `/consultings/patient/${patientId}`
   );
 
-  const consultations = consultingData?.data ?? [];
-
-
-  if (isLoading) {
-    <div className="mt-4">Loading...!</div>;
-  }
-
   const [open, setOpen] = React.useState(false);
   const [selectedRow, setSelectedRow] = React.useState<Consultations | null>(null);
+  const [rowToDelete, setRowToDelete] = React.useState<Consultations | null>(null);
+  const [isDeleting, setIsDeleting] = React.useState(false);
+  const consultations = consultingData?.data ?? [];
+
+  async function deleteConsultation() {
+    if (!rowToDelete || isDeleting) return;
+    setIsDeleting(true);
+    try {
+      await api.delete(`/consultings/${rowToDelete._id}`);
+      await mutate();
+      if (selectedRow?._id === rowToDelete._id) {
+        setOpen(false);
+        setSelectedRow(null);
+      }
+      setRowToDelete(null);
+      toast.success("Consultation deleted.");
+    } catch {
+      toast.error("Could not delete the consultation. Please try again.");
+    } finally {
+      setIsDeleting(false);
+    }
+  }
 
   return (
     <>
-
+      {isLoading ? <div className="mt-4">Loading history...</div> : error ? (
+        <div className="mt-4 text-red-600">Could not load patient history. Please try again.</div>
+      ) : (
       <Table className='rounded-2xl overflow-hidden'>
         <TableHeader>
           <TableRow className='bg-(--color-synapse-dark) hover:bg-(--color-synapse-dark)'>
@@ -35,11 +60,15 @@ export default function History({ patientId }: { patientId: string }) {
             <TableHead className='text-white'>Doctor</TableHead>
             <TableHead className='text-white'>Medicine</TableHead>
             <TableHead className='text-white'>Diagnosis</TableHead>
+            <TableHead className='text-white'>Notes</TableHead>
             <TableHead className='text-white'>Action</TableHead>
 
           </TableRow>
         </TableHeader>
         <TableBody>
+          {consultations.length === 0 && (
+            <TableRow><TableCell colSpan={7} className="py-8 text-center text-muted-foreground">No consultations recorded.</TableCell></TableRow>
+          )}
           {
             consultations?.map((consulting, index) => (
               <TableRow key={consulting._id}>
@@ -67,6 +96,9 @@ export default function History({ patientId }: { patientId: string }) {
                 <TableCell>
                   {consulting.consultationNotes.diagnosis}
                 </TableCell>
+                <TableCell className="max-w-75 whitespace-pre-wrap break-words">
+                  {consulting.examinationNote?.otherNotes?.trim() || "—"}
+                </TableCell>
                 <TableCell>
                   <Button
                     variant="outline"
@@ -78,6 +110,9 @@ export default function History({ patientId }: { patientId: string }) {
                   >
                     View
                   </Button>
+                  <Button variant="outline" className="ml-2 text-red-600" onClick={() => setRowToDelete(consulting)}>
+                    Delete
+                  </Button>
                 </TableCell>
               </TableRow>
             ))
@@ -85,6 +120,23 @@ export default function History({ patientId }: { patientId: string }) {
         </TableBody>
 
       </Table>
+      )}
+      <AlertDialog open={Boolean(rowToDelete)} onOpenChange={(open) => { if (!open && !isDeleting) setRowToDelete(null); }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete consultation?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This will hide the consultation and its notes from patient history. The record will remain in the database.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={isDeleting}>Cancel</AlertDialogCancel>
+            <AlertDialogAction disabled={isDeleting} onClick={(event) => { event.preventDefault(); void deleteConsultation(); }} className="bg-red-600 text-white hover:bg-red-700">
+              {isDeleting ? "Deleting..." : "Delete"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
       <ConsultationDetails
         selectedRow={selectedRow}
         open={open}
