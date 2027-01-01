@@ -15,6 +15,7 @@ import { RegisterPatient } from "../../RegisterPatient";
 
 interface BillHeaderProps {
     theme: { from: string; to: string };
+    invoiceDate?: string | Date;
     payload: any;
     setPayload: React.Dispatch<React.SetStateAction<any>>;
     orderPatient: any;
@@ -26,6 +27,7 @@ interface BillHeaderProps {
 
 export const BillHeader: React.FC<BillHeaderProps> = ({
     theme,
+    invoiceDate,
     payload,
     setPayload,
     orderPatient,
@@ -210,7 +212,7 @@ export const BillHeader: React.FC<BillHeaderProps> = ({
                     <label className="text-[11px] text-slate-400 uppercase tracking-widest font-semibold">Invoice Date</label>
                     <div className="h-8 flex items-center px-3 rounded-lg border border-slate-200 bg-slate-50/50 text-sm font-medium text-slate-700">
                         <CalendarDays className="h-4 w-4 mr-2 text-slate-400" />
-                        {fDate(new Date())}
+                        {fDate(invoiceDate ? new Date(invoiceDate) : new Date())}
                     </div>
                 </div>
 

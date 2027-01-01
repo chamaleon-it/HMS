@@ -80,6 +80,9 @@ export default function CreateBill({
       quantity: number;
       unitPrice: number;
       gst: number;
+      discount?: number;
+      batchNumber?: string;
+      expiryDate?: string;
       total: number;
     }[];
     cash: number;
@@ -96,7 +99,9 @@ export default function CreateBill({
 
   const [selectedPatient, setSelectedPatient] = useState<any>(null);
   const [editInvoice, setEditInvoice] = useState<string | null>(null);
+  const [editInvoiceDate, setEditInvoiceDate] = useState<string | null>(null);
   const [isLoadingEdit, setIsLoadingEdit] = useState(Boolean(editingBillId));
+  const [editLoadError, setEditLoadError] = useState(false);
 
 
 
@@ -170,7 +175,7 @@ export default function CreateBill({
           const quantity =
             "quantity" in patch ? patch.quantity ?? 0 : it.quantity ?? 0;
           const gst = "gst" in patch ? patch.gst ?? 0 : it.gst ?? 0;
-          const total = calcTotal(unitPrice, quantity, gst);
+          const total = calcTotal(unitPrice, quantity, gst, "discount" in patch ? patch.discount ?? 0 : it.discount ?? 0);
           return {
             ...it,
             ...patch,
@@ -237,6 +242,7 @@ export default function CreateBill({
       if (cancelled) return;
       const bill = data.data;
       setEditInvoice(bill.mrn);
+      setEditInvoiceDate(bill.createdAt);
       setPayload({
         ...defaultPayload,
         isWalkIn: Boolean(bill.isWalkIn),
@@ -258,7 +264,10 @@ export default function CreateBill({
       setSelectedPatient(bill.patient ?? bill.customer);
       setOrderPatient(bill.patient ?? bill.customer);
     }).catch(() => {
-      if (!cancelled) toast.error("Could not load bill for editing.");
+      if (!cancelled) {
+        setEditLoadError(true);
+        toast.error("Could not load bill for editing.");
+      }
     }).finally(() => {
       if (!cancelled) setIsLoadingEdit(false);
     });
@@ -472,9 +481,10 @@ export default function CreateBill({
           <button type="button" onClick={onEditComplete} className="text-sm font-medium text-indigo-700 hover:text-indigo-900">Cancel</button>
         </div>
       )}
-      {isLoadingEdit ? <div className="py-16 text-center text-slate-500">Loading bill...</div> : <>
+      {isLoadingEdit ? <div className="py-16 text-center text-slate-500">Loading bill...</div> : editLoadError ? <div className="py-16 text-center text-rose-600">Could not load this bill. Please return to the list and try again.</div> : <>
       <BillHeader
         theme={theme}
+        invoiceDate={editInvoiceDate ?? undefined}
         payload={payload}
         setPayload={setPayload}
         orderPatient={orderPatient}
@@ -563,9 +573,10 @@ const PrimaryButton: React.FC<
 const calcTotal = (
   unitPrice: number = 0,
   quantity: number = 0,
-  gstPct: number = 0
+  gstPct: number = 0,
+  discount: number = 0
 ) => {
-  const base = unitPrice * quantity;
+  const base = unitPrice * quantity - discount;
   const gstAmount = base * (gstPct / 100);
   return Math.round((base + gstAmount) * 100) / 100;
 };
