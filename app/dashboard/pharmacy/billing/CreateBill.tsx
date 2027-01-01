@@ -28,9 +28,13 @@ const theme = {
 
 export default function CreateBill({
   billingMutate,
-  pharmacyBilling
+  pharmacyBilling,
+  editingBillId,
+  onEditComplete,
 }: {
   billingMutate: () => void;
+  editingBillId?: string | null;
+  onEditComplete?: () => void;
   pharmacyBilling: {
     autoPrintAfterSave: boolean;
     defaultGst?: number | undefined;
@@ -91,6 +95,8 @@ export default function CreateBill({
   }>(defaultPayload);
 
   const [selectedPatient, setSelectedPatient] = useState<any>(null);
+  const [editInvoice, setEditInvoice] = useState<string | null>(null);
+  const [isLoadingEdit, setIsLoadingEdit] = useState(Boolean(editingBillId));
 
 
 
@@ -216,13 +222,75 @@ export default function CreateBill({
   } = useBillCalculations({
     items: payload.items,
     discount: payload.discount,
-    roundOff: pharmacyBilling.roundOff,
+    roundOff: payload.roundOff,
     payments: {
       cash: payload.cash,
       online: payload.online,
       insurance: payload.insurance
     }
   });
+
+  useEffect(() => {
+    if (!editingBillId) return;
+    let cancelled = false;
+    api.get(`/billing/${editingBillId}`).then(({ data }) => {
+      if (cancelled) return;
+      const bill = data.data;
+      setEditInvoice(bill.mrn);
+      setPayload({
+        ...defaultPayload,
+        isWalkIn: Boolean(bill.isWalkIn),
+        customer: bill.customer ?? defaultPayload.customer,
+        patient: bill.isWalkIn ? "" : (bill.patient?._id ?? ""),
+        doctor: bill.doctor ?? "Self",
+        items: bill.items ?? [],
+        cash: bill.cash ?? 0,
+        online: bill.online ?? 0,
+        insurance: bill.insurance ?? 0,
+        discount: bill.discount ?? 0,
+        roundOff: Boolean(bill.roundOff),
+        payer: bill.payer,
+        policyNo: bill.policyNo,
+        tpa: bill.tpa,
+        preAuthNo: bill.preAuthNo,
+        note: bill.note,
+      });
+      setSelectedPatient(bill.patient ?? bill.customer);
+      setOrderPatient(bill.patient ?? bill.customer);
+    }).catch(() => {
+      if (!cancelled) toast.error("Could not load bill for editing.");
+    }).finally(() => {
+      if (!cancelled) setIsLoadingEdit(false);
+    });
+    return () => { cancelled = true; };
+  }, [editingBillId, defaultPayload]);
+
+  const updateBill = useCallback(async () => {
+    if (!editingBillId) return;
+    if (!payload.isWalkIn && !payload.patient) {
+      toast.error("Please select a patient.");
+      return;
+    }
+    if (!payload.items.length) {
+      toast.error("Please add at least one item.");
+      return;
+    }
+    try {
+      await toast.promise(api.patch(`/billing/${editingBillId}`, {
+        ...payload,
+        patient: payload.isWalkIn ? undefined : payload.patient,
+        customer: payload.isWalkIn ? payload.customer : undefined,
+      }), {
+        loading: "Updating bill...",
+        success: "Bill updated successfully",
+        error: (error) => error.response?.data?.message || "Failed to update bill",
+      });
+      billingMutate();
+      onEditComplete?.();
+    } catch {
+      // Keep the form open so the user can correct the bill.
+    }
+  }, [editingBillId, payload, billingMutate, onEditComplete]);
 
   const generateBill = useCallback(async () => {
     if (!payload.isWalkIn && !payload.patient) {
@@ -300,6 +368,7 @@ export default function CreateBill({
   const [orderPatient, setOrderPatient] = useState<{ _id?: string, mrn?: string, name: string, isWalkIn?: boolean } | undefined>(undefined);
 
   useEffect(() => {
+    if (editingBillId) return;
     const urlParams = new URLSearchParams(window.location.search);
     const orderMrn = urlParams.get("mrn");
 
@@ -389,7 +458,7 @@ export default function CreateBill({
         setOrderPatient(custOrPatient);
         setSelectedPatient(custOrPatient);
       });
-  }, []);
+  }, [editingBillId]);
 
 
 
@@ -397,6 +466,13 @@ export default function CreateBill({
 
   return (
     <div className="space-y-4">
+      {editingBillId && (
+        <div className="flex items-center justify-between rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-3">
+          <span className="font-semibold text-indigo-900">Editing invoice {editInvoice ?? "..."}</span>
+          <button type="button" onClick={onEditComplete} className="text-sm font-medium text-indigo-700 hover:text-indigo-900">Cancel</button>
+        </div>
+      )}
+      {isLoadingEdit ? <div className="py-16 text-center text-slate-500">Loading bill...</div> : <>
       <BillHeader
         theme={theme}
         payload={payload}
@@ -442,11 +518,12 @@ export default function CreateBill({
               totalPaid={totalPaid}
               dueAmount={dueAmount}
               payload={payload}
-              saveBill={saveBill}
+              saveBill={editingBillId ? updateBill : saveBill}
               generateBill={generateBill}
               onPrint={onClick}
               downloadPdf={downloadPdf}
               PrimaryButton={PrimaryButton}
+              editMode={Boolean(editingBillId)}
             />
           </div>
         </div>
@@ -464,6 +541,7 @@ export default function CreateBill({
           grandTotal: finalTotal
         }}
       />
+      </>}
     </div >
   );
 }

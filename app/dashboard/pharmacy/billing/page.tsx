@@ -27,6 +27,7 @@ export interface FilterType {
 
 export default function BillingPage() {
   const [tab, setTab] = useState<"all" | "new">("all");
+  const [editingBillId, setEditingBillId] = useState<string | null>(null);
   const [filter, setFilter] = useState<FilterType>({
     q: null,
     qEnd: null,
@@ -155,12 +156,12 @@ export default function BillingPage() {
           className="min-h-[calc(100vh-67px)] w-full p-5 text-slate-900 dark:text-slate-100"
         >
           <div className="flex flex-col gap-5">
-            <Header tab={tab} setTab={setTab} filter={filter} setFilter={setFilter} billing={allBilling} />
+            <Header tab={tab} setTab={(next) => { setEditingBillId(null); setTab(next); }} filter={filter} setFilter={setFilter} billing={allBilling} editingBill={Boolean(editingBillId)} />
 
             <Tabs
               defaultValue="all"
               className="flex-1 overflow-hidden"
-              onValueChange={(e) => setTab(e as "all" | "new")}
+              onValueChange={(e) => { setEditingBillId(null); setTab(e as "all" | "new"); }}
               value={tab}
             >
               <TabsContent value="all">
@@ -178,6 +179,7 @@ export default function BillingPage() {
                     setFilter={setFilter}
                     total={total}
                     billingMutate={billingMutate}
+                    onEditBill={(id) => { setEditingBillId(id); setTab("new"); }}
                   />
 
 
@@ -187,7 +189,13 @@ export default function BillingPage() {
                 {isLoadingProfile ? (
                   <BillingFormSkeleton />
                 ) : (
-                  <CreateBill billingMutate={billingMutate} pharmacyBilling={pharmacyBilling} />
+                  <CreateBill
+                    key={editingBillId ?? "new"}
+                    billingMutate={billingMutate}
+                    pharmacyBilling={pharmacyBilling}
+                    editingBillId={editingBillId}
+                    onEditComplete={() => { setEditingBillId(null); setTab("all"); }}
+                  />
                 )}
               </TabsContent>
             </Tabs>

@@ -8,6 +8,7 @@ import toast from "react-hot-toast";
 import { cn } from "@/lib/utils";
 
 interface BillSummaryProps {
+    editMode?: boolean;
     subtotal: number;
     totalGst: number;
     roundOffAmount: number;
@@ -23,6 +24,7 @@ interface BillSummaryProps {
 }
 
 export const BillSummary: React.FC<BillSummaryProps> = ({
+    editMode = false,
     subtotal,
     totalGst,
     roundOffAmount,
@@ -40,7 +42,7 @@ export const BillSummary: React.FC<BillSummaryProps> = ({
     const [isGenerating, setIsGenerating] = React.useState(false);
 
     const handleAction = async (action: () => Promise<void> | void, setLoading?: React.Dispatch<React.SetStateAction<boolean>>) => {
-        if (!payload.patient) {
+        if (!payload.isWalkIn && !payload.patient) {
             toast.error("Please select patient.");
             return;
         }
@@ -104,14 +106,15 @@ export const BillSummary: React.FC<BillSummaryProps> = ({
             <div className="mt-4 grid grid-cols-2 gap-3">
                 <PrimaryButton
                     disabled={isSaving || isGenerating}
-                    className="col-span-half h-14 rounded-2xl text-base font-bold uppercase tracking-widest shadow-xl shadow-indigo-200/50 disabled:opacity-50"
+                    className={`${editMode ? "col-span-2" : "col-span-half"} h-14 rounded-2xl text-base font-bold uppercase tracking-widest shadow-xl shadow-indigo-200/50 disabled:opacity-50`}
                     onClick={() => handleAction(saveBill, setIsSaving)}
                 >
                     <div className="flex items-center justify-center gap-2">
                         {isSaving ? <Loader2 className="h-5 w-5 animate-spin" /> : <FilePlus2 className="h-5 w-5" />}
-                        Generate & Save Invoice
+                        {editMode ? "Save Changes" : "Generate & Save Invoice"}
                     </div>
                 </PrimaryButton>
+                {!editMode && <>
                 <PrimaryButton
                     disabled={isSaving || isGenerating}
                     className="col-span-half h-14 rounded-2xl text-base font-bold uppercase tracking-widest shadow-xl shadow-indigo-200/50 disabled:opacity-50"
@@ -140,6 +143,7 @@ export const BillSummary: React.FC<BillSummaryProps> = ({
                         PDF
                     </div>
                 </button>
+                </>}
             </div>
 
 

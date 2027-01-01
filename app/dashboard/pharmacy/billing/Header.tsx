@@ -10,6 +10,7 @@ import { cn } from '@/lib/utils';
 
 interface PropsType {
   tab: "all" | "new";
+  editingBill?: boolean;
   setTab: (v: "all" | "new") => void;
   filter: FilterType;
   setFilter: React.Dispatch<React.SetStateAction<FilterType>>;
@@ -45,7 +46,7 @@ interface PropsType {
   }[];
 }
 
-export default function Header({ tab, setTab, filter, setFilter, billing }: PropsType) {
+export default function Header({ tab, setTab, filter, setFilter, billing, editingBill }: PropsType) {
   const [isDoctorOpen, setIsDoctorOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
@@ -182,7 +183,7 @@ export default function Header({ tab, setTab, filter, setFilter, billing }: Prop
                 />
               )}
               <span className="relative z-10 flex items-center gap-2">
-                <Icon size={16} /> {label}
+                <Icon size={16} /> {key === "new" && editingBill ? "Edit Bill" : label}
               </span>
             </button>
           );

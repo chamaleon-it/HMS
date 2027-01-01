@@ -1,6 +1,6 @@
 "use client";
 
-import { Eye, Printer, Search, CheckCircle } from "lucide-react";
+import { Eye, Printer, Search, CheckCircle, Pencil } from "lucide-react";
 import React from "react";
 import Link from "next/link";
 import Filters from "./Filter";
@@ -26,6 +26,7 @@ interface BillRow {
 
 interface PropsType {
   billingMutate: () => void;
+  onEditBill: (id: string) => void;
   filter: FilterType;
   setFilter: React.Dispatch<React.SetStateAction<FilterType>>;
   total: number;
@@ -66,7 +67,7 @@ import api from "@/lib/axios";
 import PrintReceipt from "./PrintReceipt";
 import { PaginationBar } from "../components/PaginationBar";
 
-export default function AllBill({ billing, filter, setFilter, total, billingMutate }: PropsType) {
+export default function AllBill({ billing, filter, setFilter, total, billingMutate, onEditBill }: PropsType) {
   const [isPaymentOpen, setIsPaymentOpen] = React.useState(false);
   const [printBill, setPrintBill] = React.useState<PropsType["billing"][number] | null>(null);
 
@@ -105,7 +106,7 @@ export default function AllBill({ billing, filter, setFilter, total, billingMuta
             <TableBody>
               {billing.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={12} className="py-20 text-center">
+                  <TableCell colSpan={13} className="py-20 text-center">
                     <div className="flex flex-col items-center gap-2">
                       <div className="h-12 w-12 rounded-full bg-slate-50 flex items-center justify-center dark:bg-slate-800">
                         <Search className="h-6 w-6 text-slate-300" />
@@ -251,6 +252,22 @@ export default function AllBill({ billing, filter, setFilter, total, billingMuta
                           </Tooltip>
                         ) : (
                           <div className="w-8 h-8" />
+                        )}
+                        {b.transactionType === "Sale" && (
+                          <Tooltip>
+                            <TooltipTrigger asChild>
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                className="h-8 w-8 text-amber-600 hover:text-amber-700 hover:bg-amber-50"
+                                onClick={() => onEditBill(b._id)}
+                                aria-label={`Edit bill ${b.mrn}`}
+                              >
+                                <Pencil className="h-4 w-4" />
+                              </Button>
+                            </TooltipTrigger>
+                            <TooltipContent>Edit Bill</TooltipContent>
+                          </Tooltip>
                         )}
                       </div>
                     </TableCell>
