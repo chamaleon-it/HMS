@@ -13,7 +13,7 @@ import React, {
   useRef,
   useState,
 } from "react";
-import useSWR from "swr";
+import useSWRInfinite from "swr/infinite";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
 import toast from "react-hot-toast";
@@ -125,21 +125,27 @@ const PatientSelection: React.FC<Props> = ({
     return () => clearTimeout(t);
   }, [input]);
 
-  // Build URL only when needed
-  const listUrl = useMemo(() => {
-    const u = new URL("/patients", window.location.origin);
-    u.searchParams.set("limit", String(PAGE_SIZE));
-    u.searchParams.set("page", "1");
-    if (debounced.length >= MIN_QUERY_LEN)
-      u.searchParams.set("query", debounced.split("-")[0].trim());
-    return u.pathname + u.search;
-  }, [debounced]);
-
-  const { data, isLoading } = useSWR<{ data: Patient[] }>(
-    // Only hit API when user typed enough or when they focus & have something
-    !isWalkIn && debounced.length >= MIN_QUERY_LEN ? listUrl : null
+  const searchTerm = useMemo(() => debounced.split("-")[0].trim(), [debounced]);
+  const { data, error, isLoading, isValidating, setSize, size } = useSWRInfinite<{ data: Patient[] }>(
+    (pageIndex, previousPage) => {
+      if (isWalkIn || searchTerm.length < MIN_QUERY_LEN) return null;
+      if (previousPage && previousPage.data.length < PAGE_SIZE) return null;
+      const params = new URLSearchParams({
+        limit: String(PAGE_SIZE),
+        page: String(pageIndex + 1),
+        query: searchTerm,
+      });
+      return `/patients?${params}`;
+    }
   );
-  const patients = data?.data ?? [];
+  const patients = useMemo(() => data?.flatMap((page) => page.data) ?? [], [data]);
+  const hasMore = !!data?.length && data[data.length - 1].data.length === PAGE_SIZE;
+
+  useEffect(() => {
+    if (hasMore && data?.length === size && !isValidating && !error) {
+      void setSize(size + 1);
+    }
+  }, [data, error, hasMore, isValidating, setSize, size]);
 
   const handleSelect = useCallback(
     (p: Patient) => {
@@ -413,7 +419,7 @@ const PatientSelection: React.FC<Props> = ({
                 </button>
               )}
             </div>
-          ) : isLoading ? (
+          ) : isLoading && patients.length === 0 ? (
             <div className="p-4 text-xs text-slate-500 flex items-center gap-2">
               <div className="h-4 w-4 rounded-full border-2 border-slate-400 border-t-transparent animate-spin" />
               <span>Searching registered patients for “{input}”…</span>
@@ -470,10 +476,10 @@ const PatientSelection: React.FC<Props> = ({
             <div>
               <div className="px-3 py-1.5 text-[11px] text-slate-400 border-b border-slate-100 flex items-center justify-between bg-slate-50/50">
                 <span>Press ↑/↓ to navigate, Enter to select</span>
-                <span>{patients.length} {patients.length === 1 ? 'patient' : 'patients'} found</span>
+                <span>{patients.length} {hasMore || isValidating ? 'patients loaded…' : patients.length === 1 ? 'patient found' : 'patients found'}</span>
               </div>
 
-              <ScrollArea className="max-h-72">
+              <ScrollArea type="always" className={cn(patients.length > 4 ? "h-72" : "max-h-72", "[&_[data-slot=scroll-area-scrollbar]]:w-3 [&_[data-slot=scroll-area-scrollbar]]:bg-slate-100 [&_[data-slot=scroll-area-thumb]]:bg-slate-400")}>
                 <ul
                   ref={listRef}
                   id="patient-listbox"
@@ -505,6 +511,9 @@ const PatientSelection: React.FC<Props> = ({
                       />
                     </li>
                   ))}
+                  {(hasMore || isValidating) && !error && (
+                    <li className="px-4 py-2 text-xs text-slate-500">Loading more patients…</li>
+                  )}
                 </ul>
               </ScrollArea>
 
@@ -658,7 +667,7 @@ const PatientCard: React.FC<{
       />
 
       {/* Content */}
-      <div className="relative z-10 flex items-start gap-3 px-3.5 py-3">
+      <div className="relative z-10 flex items-center gap-3 overflow-x-auto px-3.5 py-2">
         {/* Avatar */}
         <div className="shrink-0">
           <div
@@ -670,7 +679,7 @@ const PatientCard: React.FC<{
           >
             <div
               className={cn(
-                "flex h-11 w-11 items-center justify-center rounded-xl font-semibold",
+                "flex h-9 w-9 items-center justify-center rounded-xl font-semibold",
                 "text-zinc-800 dark:text-zinc-200",
                 "bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800"
               )}
@@ -685,72 +694,60 @@ const PatientCard: React.FC<{
           </div>
         </div>
 
-        {/* Main */}
-        <div className="min-w-0 flex-1">
-          {/* Header row */}
-          <div className="flex items-start justify-between gap-3">
-            <div className="min-w-0">
-              <div className="flex items-center gap-1.5">
-                <p className="truncate font-semibold text-zinc-900 dark:text-zinc-100">
-                  <HighlightText text={p.name} highlight={searchQuery} />
-                </p>
-                {p.mrn ? (
-                  <span className="text-xs font-semibold text-zinc-900 dark:text-zinc-400">
-                    (<HighlightText text={p.mrn} highlight={searchQuery} />)
-                  </span>
-                ) : null}
-              </div>
-
-              {/* Meta pills */}
-              <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px]">
-                <span className="rounded-full bg-blue-100 px-2 py-0.5 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300">
-                  {safeAge(p.dateOfBirth)}
-                </span>
-
-                {/* Gender */}
-                {p.gender ? (
-                  <span className="rounded-full bg-pink-100 px-2 py-0.5 text-pink-700 dark:bg-pink-900/40 dark:text-pink-300">
-                    {p.gender}
-                  </span>
-                ) : null}
-              </div>
-            </div>
-
-            {/* Phone pill */}
-            {p.phoneNumber ? (
-              <a
-                href={`tel:${p.phoneNumber}`}
-                onClick={(e) => e.stopPropagation()}
-                className={cn(
-                  "inline-flex items-center gap-1.5 rounded-lg border px-2 py-1 text-xs transition-colors",
-                  "border-zinc-200 text-zinc-900 hover:bg-zinc-50 hover:text-zinc-900 font-semibold",
-                  "dark:border-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-800/70"
-                )}
-                aria-label={`Call ${p.name}`}
-              >
-                <Phone className="h-3.5 w-3.5" />
-                <span className="tabular-nums">
-                  <HighlightText text={p.phoneNumber} highlight={searchQuery} />
-                </span>
-              </a>
+        {/* Patient details on one row; narrow dialogs can scroll horizontally. */}
+        <div className="flex min-w-145 flex-1 items-center gap-2.5 whitespace-nowrap">
+          <div className="flex max-w-[35%] min-w-0 items-center gap-1.5">
+            <p className="truncate font-semibold text-zinc-900 dark:text-zinc-100" title={p.name}>
+              <HighlightText text={p.name} highlight={searchQuery} />
+            </p>
+            {p.mrn ? (
+              <span className="shrink-0 text-xs font-semibold text-zinc-900 dark:text-zinc-400">
+                (<HighlightText text={p.mrn} highlight={searchQuery} />)
+              </span>
             ) : null}
           </div>
 
-          {/* Address */}
+          <span className="shrink-0 rounded-full bg-blue-100 px-2 py-0.5 text-[11px] text-blue-700 dark:bg-blue-900/40 dark:text-blue-300">
+            {safeAge(p.dateOfBirth)}
+          </span>
+          {p.gender ? (
+            <span className="shrink-0 rounded-full bg-pink-100 px-2 py-0.5 text-[11px] text-pink-700 dark:bg-pink-900/40 dark:text-pink-300">
+              {p.gender}
+            </span>
+          ) : null}
+
           {p.address ? (
-            <div className="mt-2 flex items-start gap-1.5 text-xs text-zinc-500 dark:text-zinc-400">
-              <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-              <p className="line-clamp-1">
+            <div className="flex min-w-0 flex-1 items-center gap-1.5 text-xs text-zinc-500 dark:text-zinc-400" title={p.address}>
+              <MapPin className="h-3.5 w-3.5 shrink-0" />
+              <p className="truncate">
                 <HighlightText text={p.address} highlight={searchQuery} />
               </p>
             </div>
+          ) : null}
+
+          {p.phoneNumber ? (
+            <a
+              href={`tel:${p.phoneNumber}`}
+              onClick={(e) => e.stopPropagation()}
+              className={cn(
+                "inline-flex shrink-0 items-center gap-1.5 rounded-lg border px-2 py-1 text-xs transition-colors",
+                "border-zinc-200 text-zinc-900 hover:bg-zinc-50 hover:text-zinc-900 font-semibold",
+                "dark:border-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-800/70"
+              )}
+              aria-label={`Call ${p.name}`}
+            >
+              <Phone className="h-3.5 w-3.5" />
+              <span className="tabular-nums">
+                <HighlightText text={p.phoneNumber} highlight={searchQuery} />
+              </span>
+            </a>
           ) : null}
         </div>
 
         {/* Chevron */}
         <div
           className={cn(
-            "ml-1 mt-1 shrink-0 rounded-full p-1 transition-colors",
+            "ml-1 shrink-0 rounded-full p-1 transition-colors",
             "text-zinc-400 group-hover:text-zinc-700 dark:group-hover:text-zinc-200",
             (isSelected || isActive) && "text-primary"
           )}
